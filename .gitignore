@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+cct.db
+cct.db-*
+uploads/
+*.xlsx
+!templates/*.xlsx

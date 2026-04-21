@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Admin · ChannelCaseTracker{% endblock %}
+{% block topbar_right %}
+  <a href="{{ url_for('index') }}">Search</a>
+  <span>·</span>
+  <form method="post" action="{{ url_for('admin_logout') }}" style="display:inline">
+    <button type="submit" class="btn btn-sm btn-ghost" style="background:#222;color:#fff;border-color:#333">Sign out</button>
+  </form>
+{% endblock %}
+{% block extra_css %}
+  .admin-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 800px) { .admin-grid { grid-template-columns: 2fr 1fr; } }
+
+  .panel {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 18px; }
+  .panel p.sub { margin: 0 0 16px; color: var(--mute); font-size: 14px; }
+
+  .drop {
+    border: 2px dashed var(--line); border-radius: var(--radius);
+    padding: 28px 18px; text-align: center; color: var(--mute);
+    transition: border-color .15s ease, background .15s ease;
+    cursor: pointer;
+  }
+  .drop:hover, .drop.dragover {
+    border-color: var(--brand); background: var(--brand-tint); color: var(--ink);
+  }
+  .drop .big { font-size: 28px; color: var(--brand); }
+  .drop .fname { color: var(--ink); font-weight: 600; margin-top: 6px; }
+
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+  .kv .k { color: var(--mute); }
+  .kv .v { color: var(--ink); font-weight: 600; }
+
+  .actions { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+{% endblock %}
+{% block content %}
+<div class="admin-grid">
+
+  <section class="panel">
+    <h2>Upload today's case file</h2>
+    <p class="sub">Drop the daily <code>.xlsx</code> (Quillin Cases format). This replaces all existing cases.</p>
+
+    <form id="uploadForm" method="post" action="{{ url_for('admin_upload') }}" enctype="multipart/form-data">
+      <label for="file" class="drop" id="drop">
+        <div class="big">⬆</div>
+        <div><strong>Drop your .xlsx here</strong> or click to choose a file</div>
+        <div class="fname" id="fname"></div>
+        <input id="file" name="file" type="file" accept=".xlsx" style="display:none" required>
+      </label>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Replace all cases</button>
+        <a href="{{ url_for('index') }}" class="btn btn-ghost">Back to search</a>
+      </div>
+    </form>
+  </section>
+
+  <aside class="panel">
+    <h2>Status</h2>
+    <p class="sub">Current data in CCT.</p>
+    <div class="kv">
+      <div class="k">Cases loaded</div><div class="v" id="caseCount">{{ case_count }}</div>
+      <div class="k">Last upload</div>
+      <div class="v">
+        {% if last_upload %}
+          <span id="lastUpdated" data-iso="{{ last_upload }}">{{ last_upload }}</span>
+        {% else %}
+          Never
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<script>
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('file');
+  const fname = document.getElementById('fname');
+  ['dragenter','dragover'].forEach(evt => drop.addEventListener(evt, e => {
+    e.preventDefault(); drop.classList.add('dragover');
+  }));
+  ['dragleave','drop'].forEach(evt => drop.addEventListener(evt, e => {
+    e.preventDefault(); drop.classList.remove('dragover');
+  }));
+  drop.addEventListener('drop', e => {
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      fname.textContent = fileInput.files[0].name;
+    }
+  });
+  fileInput.addEventListener('change', () => {
+    fname.textContent = fileInput.files[0] ? fileInput.files[0].name : '';
+  });
+
+  const lu = document.getElementById('lastUpdated');
+  if (lu && lu.dataset.iso) {
+    try {
+      const d = new Date(lu.dataset.iso);
+      if (!isNaN(d)) lu.textContent = d.toLocaleString();
+    } catch (_) {}
+  }
+</script>
+{% endblock %}

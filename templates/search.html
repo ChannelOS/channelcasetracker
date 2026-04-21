@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% from "base.html" import channel_logo %}
+{% block title %}Case Search · ChannelCaseTracker{% endblock %}
+{% block topbar_right %}
+  <a href="{{ url_for('admin') }}">Admin</a>
+{% endblock %}
+
+{% block extra_css %}
+  .search-wrap {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow);
+  }
+  .search-wrap h1 {
+    margin: 0 0 4px; font-size: 22px;
+  }
+  .search-wrap .sub { margin: 0 0 14px; color: var(--mute); font-size: 14px; }
+  .search-box { position: relative; }
+  .search-box .icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    width: 18px; height: 18px; color: var(--mute); pointer-events: none;
+  }
+  .search-box input { padding-left: 42px; }
+  .meta-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; color: var(--mute); margin-top: 10px;
+  }
+  .meta-row strong { color: var(--ink); font-weight: 600; }
+
+  .results { margin-top: 18px; }
+  .empty {
+    text-align: center; padding: 40px 16px; color: var(--mute);
+    background: #fff; border: 1px dashed var(--line); border-radius: var(--radius);
+  }
+  .empty-title { color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+
+  /* ------------- Cards (mobile / tablet) ------------- */
+  .card-list { display: grid; gap: 12px; }
+  .card {
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .card-header {
+    background: #000; color: #fff; padding: 14px 16px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  }
+  .card-header .name {
+    font-weight: 700; font-size: 17px; line-height: 1.3;
+  }
+  .card-header .producer {
+    display: block; color: var(--brand); font-weight: 600;
+    font-size: 12.5px; margin-top: 3px; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .badge {
+    flex-shrink: 0;
+    display: inline-flex; align-items: center; padding: 4px 10px;
+    background: var(--brand); color: #000; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .badge.muted { background: #3a3a3a; color: #fff; }
+  .badge.warn { background: #fde68a; color: #92400e; }
+
+  .card-body {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+    background: var(--line);
+  }
+  .field {
+    background: #fff; padding: 10px 14px;
+  }
+  .field .label {
+    font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--mute); font-weight: 600;
+  }
+  .field .value {
+    font-size: 15px; color: var(--ink); font-weight: 500;
+    word-break: break-word; margin-top: 2px;
+  }
+  .field.wide { grid-column: 1 / -1; }
+
+  /* Participation bar */
+  .bar { height: 6px; background: var(--line); border-radius: 999px; margin-top: 6px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--brand); }
+
+  /* ------------- Table (desktop) ------------- */
+  .table-wrap {
+    display: none;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  table.cases {
+    width: 100%; border-collapse: collapse; font-size: 14px;
+  }
+  table.cases thead th {
+    background: #000; color: #fff; text-align: left;
+    padding: 12px 10px; font-weight: 600; font-size: 12px;
+    letter-spacing: .04em; text-transform: uppercase;
+    position: sticky; top: 0;
+  }
+  table.cases tbody td {
+    padding: 11px 10px; border-top: 1px solid var(--line);
+    color: var(--ink);
+  }
+  table.cases tbody tr:hover { background: var(--brand-tint); }
+  table.cases td.case-name { font-weight: 600; }
+  table.cases td.producer { color: var(--ink-soft); }
+  table.cases td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.cases td.pct { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  @media (min-width: 900px) {
+    .card-list { display: none; }
+    .table-wrap { display: block; }
+  }
+{% endblock %}
+
+{% block content %}
+<div class="channel-hero">
+  {{ channel_logo() }}
+  <div class="tagline">
+    <strong>Channel One Strategies</strong>
+    Case lookup for every producer
+  </div>
+</div>
+
+<section class="search-wrap">
+  <h1>Case Search</h1>
+  <p class="sub">Find a case by name or group number. Type to filter instantly.</p>
+  <div class="search-box">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search by case name or group number…" autocomplete="off" autofocus>
+  </div>
+  <div class="meta-row">
+    <span><strong id="count">–</strong> results</span>
+    <span>
+      {% if last_upload %}
+        Last updated: <span id="lastUpdated" data-iso="{{ last_upload }}">{{ last_upload }}</span>
+      {% else %}
+        No data loaded yet — <a href="{{ url_for('admin') }}">upload a file</a>.
+      {% endif %}
+    </span>
+  </div>
+</section>
+
+<section class="results" id="results">
+  <div class="empty">
+    <div class="empty-title">Loading…</div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const qInput = document.getElementById('q');
+  const results = document.getElementById('results');
+  const countEl = document.getElementById('count');
+  const lastUpdatedEl = document.getElementById('lastUpdated');
+
+  if (lastUpdatedEl && lastUpdatedEl.dataset.iso) {
+    try {
+      const d = new Date(lastUpdatedEl.dataset.iso);
+      if (!isNaN(d)) lastUpdatedEl.textContent = d.toLocaleString();
+    } catch (_) {}
+  }
+
+  const FIELDS = [
+    { key: 'producer', label: 'Producer' },
+    { key: 'eligibles', label: 'Eligibles' },
+    { key: 'participants', label: 'Participants' },
+    { key: 'participation_pct', label: 'Participation', format: v => v == null ? '—' : v + '%' , bar: true },
+    { key: 'premium', label: 'Premium', format: v => v == null ? '—' : '$' + Number(v).toLocaleString() },
+    { key: 'group_number', label: 'Group #' },
+    { key: 'status', label: 'Status' },
+    { key: 'need_contracted', label: 'Need Contracted?' },
+    { key: 'premium_applied_date', label: 'Premium Applied' },
+    { key: 'commission_paid_date', label: 'Commission Paid' },
+    { key: 'date_quote_sent_to_cs', label: 'Quote Sent to CS' },
+    { key: 'day_of_meeting', label: 'Day of Meeting' },
+    { key: 'effective_date', label: 'Effective Date' },
+  ];
+
+  function val(v) { return v == null || v === '' ? '—' : v; }
+
+  function renderCards(items) {
+    if (!items.length) return emptyState();
+    const frag = document.createDocumentFragment();
+    const list = document.createElement('div');
+    list.className = 'card-list';
+
+    items.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const statusText = c.status || (c.need_contracted === 'Yes' ? 'Contracting Needed' : 'Open');
+      const statusClass = (c.status ? 'badge' : (c.need_contracted === 'Yes' ? 'badge warn' : 'badge muted'));
+
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <div class="name">${escape(c.case_name)}</div>
+            <span class="producer">${escape(c.producer || 'Unassigned')}</span>
+          </div>
+          <span class="${statusClass}">${escape(statusText)}</span>
+        </div>
+        <div class="card-body">
+          ${FIELDS.filter(f => f.key !== 'status' && f.key !== 'producer').map(f => {
+            const raw = c[f.key];
+            let display = f.format ? f.format(raw) : val(raw);
+            const wide = (f.key === 'participation_pct') ? ' wide' : '';
+            const bar = (f.bar && raw != null)
+              ? `<div class="bar"><span style="width:${Math.min(100, Number(raw))}%"></span></div>`
+              : '';
+            return `
+              <div class="field${wide}">
+                <div class="label">${f.label}</div>
+                <div class="value">${escape(display)}</div>
+                ${bar}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      list.appendChild(card);
+    });
+    frag.appendChild(list);
+
+    // Table
+    const tableWrap = document.createElement('div');
+    tableWrap.className = 'table-wrap';
+    tableWrap.innerHTML = `
+      <table class="cases">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Producer</th>
+            <th class="num">Eligibles</th>
+            <th class="num">Participants</th>
+            <th class="pct">Part. %</th>
+            <th class="num">Premium</th>
+            <th>Group #</th>
+            <th>Status</th>
+            <th>Effective</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(c => `
+            <tr>
+              <td class="case-name">${escape(c.case_name)}</td>
+              <td class="producer">${escape(c.producer || '—')}</td>
+              <td class="num">${c.eligibles ?? '—'}</td>
+              <td class="num">${c.participants ?? '—'}</td>
+              <td class="pct">${c.participation_pct == null ? '—' : c.participation_pct + '%'}</td>
+              <td class="num">${c.premium == null ? '—' : '$' + Number(c.premium).toLocaleString()}</td>
+              <td>${escape(c.group_number || '—')}</td>
+              <td>${escape(c.status || (c.need_contracted === 'Yes' ? 'Contracting Needed' : '—'))}</td>
+              <td>${escape(c.effective_date || '—')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+    frag.appendChild(tableWrap);
+
+    results.innerHTML = '';
+    results.appendChild(frag);
+  }
+
+  function emptyState(msg) {
+    results.innerHTML = `
+      <div class="empty">
+        <div class="empty-title">${msg ? escape(msg) : 'No cases match your search.'}</div>
+        <div>Try a different case name or group number.</div>
+      </div>`;
+  }
+
+  function escape(s) {
+    if (s == null) return '';
+    return String(s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  let timer = null, seq = 0;
+  function doSearch() {
+    const q = qInput.value.trim();
+    const mine = ++seq;
+    fetch('/api/search?q=' + encodeURIComponent(q))
+      .then(r => r.json())
+      .then(data => {
+        if (mine !== seq) return;
+        countEl.textContent = data.count;
+        renderCards(data.results);
+      })
+      .catch(() => {
+        if (mine !== seq) return;
+        emptyState('Error loading cases.');
+      });
+  }
+
+  qInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(doSearch, 120);
+  });
+
+  doSearch();
+})();
+</script>
+{% endblock %}

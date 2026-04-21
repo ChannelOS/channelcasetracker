@@ -1,0 +1,20 @@
+version: "3.8"
+
+services:
+  cct:
+    build: .
+    container_name: cct
+    restart: unless-stopped
+    environment:
+      # CHANGE THESE in production (or put them in a .env file)
+      - CCT_ADMIN_PASSWORD=${CCT_ADMIN_PASSWORD:-changeme-in-prod}
+      - CCT_SECRET_KEY=${CCT_SECRET_KEY:-change-this-to-a-random-hex-string}
+      - CCT_DB_PATH=/data/cct.db
+      - CCT_UPLOAD_DIR=/data/uploads
+    ports:
+      - "127.0.0.1:5080:5000"
+    volumes:
+      - cct_data:/data
+
+volumes:
+  cct_data:
